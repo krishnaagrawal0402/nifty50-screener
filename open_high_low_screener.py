@@ -12,9 +12,15 @@ import os
 import time
 import json
 import datetime
+from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import pandas as pd
 import requests
+
+# Yahoo returns epoch timestamps; the server may run in any timezone (Cloud Run is UTC),
+# so every conversion must be pinned to IST or the "today" grouping and displayed
+# times drift by 5:30.
+IST = ZoneInfo("Asia/Kolkata")
 
 if sys.platform == "win32":
     sys.stdout.reconfigure(encoding='utf-8')
@@ -152,7 +158,7 @@ def fetch_single_stock_5m(ticker):
         closes  = indicators.get('close', [])
         volumes = indicators.get('volume', [])
         
-        dates = [datetime.datetime.fromtimestamp(ts) for ts in timestamps]
+        dates = [datetime.datetime.fromtimestamp(ts, IST) for ts in timestamps]
         if not dates:
             return None
             
@@ -222,7 +228,7 @@ def fetch_all_stocks_parallel(tickers):
     print(f"[*] Parallel fetching 5-min candles for {len(set(tickers))} Nifty F&O & Momentum stocks via Yahoo Finance...")
     # Each worker creates its own session — no shared mutable state
     results = {}
-    with ThreadPoolExecutor(max_workers=30) as executor:
+    with ThreadPoolExecutor(max_workers=8) as executor:
         future_to_ticker = {executor.submit(fetch_single_stock_5m, ticker): ticker for ticker in set(tickers)}
         for future in as_completed(future_to_ticker):
             res = future.result()
@@ -235,7 +241,7 @@ def fetch_all_stocks_parallel(tickers):
 def analyze_open_high_low(stock_dict, tolerance_pct=0.15):
     results    = []
     breakouts  = []   # 5m close > prev day high, regardless of open=low/high
-    scan_time  = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    scan_time  = datetime.datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S")
     
     for ticker, data in stock_dict.items():
         day_open      = data['day_open']

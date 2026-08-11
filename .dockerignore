@@ -1,0 +1,21 @@
+.git
+.gitignore
+.env
+.env.example
+node_modules
+dist
+__pycache__
+*.pyc
+
+# React apps and generated data are not part of the Streamlit deployment
+src
+public
+nifty500-app
+package.json
+package-lock.json
+vite.config.js
+index.html
+*.json
+*.csv
+*.bat
+*.ps1

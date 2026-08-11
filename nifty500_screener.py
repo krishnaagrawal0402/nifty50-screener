@@ -16,8 +16,13 @@ import json
 import time
 import datetime
 import io
+from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import requests
+
+# See open_high_low_screener.py — epoch conversions must be pinned to IST so the
+# screener behaves identically on a UTC server and on a local machine.
+IST = ZoneInfo("Asia/Kolkata")
 
 if sys.platform == "win32":
     sys.stdout.reconfigure(encoding='utf-8')
@@ -250,7 +255,7 @@ def _get_ohlc(ticker, interval, range_str, session):
             result = data['chart']['result'][0]
             q = result['indicators']['quote'][0]
             timestamps = result['timestamp']
-            dates = [datetime.datetime.fromtimestamp(ts).date() for ts in timestamps]
+            dates = [datetime.datetime.fromtimestamp(ts, IST).date() for ts in timestamps]
             return {
                 'dates':   dates,
                 'opens':   q.get('open',   []),
@@ -441,7 +446,7 @@ def run_nifty500_scan(tickers=None, tolerance_pct=0.20, st_period=10, st_mult=3)
     qualified = []
     done = 0
 
-    with ThreadPoolExecutor(max_workers=25) as executor:
+    with ThreadPoolExecutor(max_workers=8) as executor:
         futures = {
             executor.submit(fetch_single_stock_full, t, session,
                             tolerance_pct, st_period, st_mult): t
@@ -466,7 +471,7 @@ def run_nifty500_scan(tickers=None, tolerance_pct=0.20, st_period=10, st_mult=3)
     breakout_stocks.sort(key=lambda x: (x.get('breakout_gap') or 0, x['vol_surge']), reverse=True)
     all_qualified = sorted(qualified, key=lambda x: x['change_pct'], reverse=True)
 
-    scan_time = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    scan_time = datetime.datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S")
     results = {
         "scan_time":                scan_time,
         "total_scanned":            len(tickers),

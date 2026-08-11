@@ -1,0 +1,8 @@
+name = "nifty-screener-proxy"
+main = "src/worker.js"
+compatibility_date = "2026-08-10"
+workers_dev = false
+
+routes = [
+  { pattern = "screener.kyloga.in/*", zone_name = "kyloga.in" }
+]
